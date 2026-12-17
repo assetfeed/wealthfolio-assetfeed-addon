@@ -44,6 +44,8 @@ function stopText(stop: Stop): string {
       const wait = stop.retryAfterSecs ? ` Try again in about ${Math.max(1, Math.ceil(stop.retryAfterSecs / 60))} min.` : " Try again later.";
       return `${stop.message} Updating stopped.${wait}`;
     }
+    case "allowance_used":
+      return stop.message;
     case "no_key":
     case "refused":
       return `${stop.message} Updating stopped.`;

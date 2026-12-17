@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge, Card, CardContent } from "@wealthfolio/ui";
+import { hasKnownSlug } from "../lib/coins";
 import { formatDay, formatDayRange } from "../lib/dates";
 import { namesLookDifferent, tickerKey } from "../lib/tickers";
 import type { CacheState, SentimentReading, TickerRef } from "../lib/types";
@@ -66,7 +67,7 @@ export function TickerSection({ title, description, empty, tickers, cache, expan
                             {entry?.outcome.status === "ok" ? entry.outcome.name ?? ref.name : ref.name}
                           </span>
                         )}
-                        {entry?.outcome.status === "ok" && entry.outcome.name && ref.name && namesLookDifferent(ref.name, entry.outcome.name) && (
+                        {entry?.outcome.status === "ok" && entry.outcome.name && ref.name && !hasKnownSlug(ref) && namesLookDifferent(ref.name, entry.outcome.name) && (
                           <span className="block text-xs text-amber-600 dark:text-amber-500">
                             Matched by ticker. Wealthfolio calls it “{ref.name}”: check it is the same company.
                           </span>
@@ -117,7 +118,7 @@ function Cells({ entry }: { entry: CacheState["entries"][string] | undefined }) 
     return (
       <>
         <span className="af-cell-extra text-muted-foreground">not supported yet</span>
-        <span className="af-cell-extra text-xs text-muted-foreground">AssetFeed does not cover this coin yet</span>
+        <span className="af-cell-extra text-xs text-muted-foreground">This add-on does not support this coin yet</span>
       </>
     );
   }
@@ -170,7 +171,7 @@ function SentimentPanel({ view, unmatched }: { view: SentimentView | undefined; 
   return (
     <div className="border-t bg-muted/30 px-3 py-3 text-sm" aria-live="polite">
       {kind === "unsupported" ? (
-        <p className="text-muted-foreground">AssetFeed does not support this coin yet, so there is no sentiment to show.</p>
+        <p className="text-muted-foreground">This add-on does not support this coin yet, so there is no sentiment to show.</p>
       ) : kind === "not_listed" ? (
         <p className="text-muted-foreground">Not listed at AssetFeed, so there is no sentiment to show.</p>
       ) : !view || view.state === "loading" ? (

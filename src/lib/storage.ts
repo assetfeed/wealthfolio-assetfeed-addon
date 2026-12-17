@@ -11,9 +11,9 @@ export interface StorageLike {
 }
 
 const WATCHLIST = "watchlist.v1";
-const CACHE = "cache.v2";
-/** Version 0.1.0 stored answers here; some wrongly said "not listed" for coins, so they are dropped. */
-const OLD_CACHE = "cache.v1";
+const CACHE = "cache.v3";
+/** Earlier versions stored answers here; some said "not listed" or "not supported yet" for coins that are covered now, so they are dropped. */
+const OLD_CACHES = ["cache.v1", "cache.v2"];
 const WINDOW = "window.v1";
 /** Set once a key has been saved. The key itself is never read back, so this flag is how the page knows. */
 const KEY_SAVED = "key-saved.v1";
@@ -22,7 +22,7 @@ export const loadWatchlist = async (s: StorageLike): Promise<WatchItem[]> => par
 export const saveWatchlist = (s: StorageLike, list: WatchItem[]) => s.set(WATCHLIST, JSON.stringify(list));
 
 export const loadCache = async (s: StorageLike): Promise<CacheState> => {
-  void s.delete(OLD_CACHE).catch(() => undefined);
+  for (const old of OLD_CACHES) void s.delete(old).catch(() => undefined);
   return parseCache(await s.get(CACHE));
 };
 export const saveCache = (s: StorageLike, cache: CacheState) => s.set(CACHE, JSON.stringify(cache));

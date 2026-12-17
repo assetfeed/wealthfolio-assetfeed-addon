@@ -182,10 +182,27 @@ describe("coins are asked for by slug", () => {
   });
 
   it("a coin outside the table is asked by ticker and accepted when the answer matches", async () => {
-    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("TON", "Toncoin", [10, 10, 10, 30]) }));
-    const r = await refreshTickers(network, [tick("TON", "crypto")], emptyCache(), opts);
-    expect(urls[0].searchParams.get("identifier")).toBe("TON");
-    expect(freshEntry(r.cache, "crypto:TON", NOW)!.outcome.status).toBe("ok");
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("WIF", "dogwifhat", [10, 10, 10, 30]) }));
+    const r = await refreshTickers(network, [tick("WIF", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("WIF");
+    expect(freshEntry(r.cache, "crypto:WIF", NOW)!.outcome.status).toBe("ok");
+  });
+
+  it("UNI: asks uniswap and accepts 'uniswap'", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("uniswap", "Uniswap", [20, 22, 21, 20, 19, 23, 60]) }));
+    const r = await refreshTickers(network, [tick("UNI", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("uniswap");
+    expect(freshEntry(r.cache, "crypto:UNI", NOW)!.outcome).toMatchObject({ status: "ok", identifier: "uniswap", stats: { lastValue: 60 } });
+  });
+
+  it("TON: asks gram, accepts 'gram' and a token answered under 'ton' is not accepted", async () => {
+    const good = fakeNetwork(() => ({ status: 200, body: coinBody("gram", "Gram (prev. Toncoin)", [30, 31, 29, 30, 32, 30, 33]) }));
+    const r = await refreshTickers(good.network, [tick("TON", "crypto")], emptyCache(), opts);
+    expect(good.urls[0].searchParams.get("identifier")).toBe("gram");
+    expect(freshEntry(r.cache, "crypto:TON", NOW)!.outcome).toMatchObject({ status: "ok", name: "Gram (prev. Toncoin)" });
+    const other = fakeNetwork(() => ({ status: 200, body: coinBody("ton-token", "Other", [1, 2, 3]) }));
+    const r2 = await refreshTickers(other.network, [tick("TON", "crypto")], emptyCache(), opts);
+    expect(freshEntry(r2.cache, "crypto:TON", NOW)!.outcome.status).not.toBe("ok");
   });
 
   it("a coin outside the table with another identifier in the answer is 'not supported yet', not 'not listed'", async () => {
@@ -210,6 +227,38 @@ describe("coins are asked for by slug", () => {
     await refreshTickers(network, [tick("LINK", "stock")], emptyCache(), opts);
     expect(urls[0].searchParams.get("identifier")).toBe("LINK");
     expect(urls[0].searchParams.get("class")).toBe("stock");
+  });
+});
+
+describe("monthly allowance used up (429)", () => {
+  const used = (code: string) => ({
+    status: 429,
+    body: JSON.stringify({ success: false, error: { code, message: "no more", resets_at: "2027-01-01T00:00:00Z" } }),
+    headers: { "Retry-After": "60" },
+  });
+
+  it.each(["credits_exhausted", "insufficient_credits"])("%s stops the update with the reset date and no 'try again'", async (code) => {
+    const { network, urls } = fakeNetwork((url, n) => (n === 2 ? used(code) : happy(url, n)));
+    const r = await refreshTickers(network, many(6), emptyCache(), opts);
+    expect(urls.length).toBe(2);
+    expect(r.stopped).toMatchObject({ kind: "allowance_used", message: "The monthly request allowance for this key is used up. It resets on 1 Jan 2027." });
+    expect(r.stopped?.message).not.toMatch(/try again/i);
+    expect(r.stopped?.retryAfterSecs).toBeUndefined();
+  });
+
+  it("opening a row shows the same message", async () => {
+    const { network } = fakeNetwork(() => used("credits_exhausted"));
+    expect(await loadSentiment(network, tick("AAPL"), emptyCache(), NOW)).toMatchObject({
+      ok: false,
+      kind: "allowance_used",
+      message: "The monthly request allowance for this key is used up. It resets on 1 Jan 2027.",
+    });
+  });
+
+  it("any other 429 stays a plain rate limit", async () => {
+    const { network } = fakeNetwork(() => ({ status: 429, body: errBody("rate_limited", "slow down"), headers: { "Retry-After": "60" } }));
+    const r = await refreshTickers(network, many(3), emptyCache(), opts);
+    expect(r.stopped).toMatchObject({ kind: "rate_limited", retryAfterSecs: 60 });
   });
 });
 

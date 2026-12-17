@@ -1,4 +1,5 @@
 import { lookupIdentifier } from "./coins";
+import { formatDay } from "./dates";
 import type { ParsedChart, SeriesPoint, TickerRef } from "./types";
 
 export const API_URL = "https://api.assetfeed.com/api/v2/get_chart_data";
@@ -27,6 +28,7 @@ export type FetchFailureKind =
   | "forbidden" // 403: key not allowed to do this
   | "tier_restricted" // 403: the plan covers fewer days than asked
   | "rate_limited" // 429
+  | "allowance_used" // 429 with credits_exhausted / insufficient_credits: the monthly allowance of the key is gone
   | "no_data" // 422: AssetFeed has nothing for this ticker
   | "no_key" // the key is not stored on this device
   | "refused" // Wealthfolio refused the request before it left: host not approved or key missing
@@ -40,7 +42,7 @@ export type FetchResult =
 
 /** Failures after which every further ticker would fail the same way, so the update stops. */
 export function isFatal(kind: FetchFailureKind): boolean {
-  return kind === "unauthorized" || kind === "forbidden" || kind === "rate_limited" || kind === "no_key" || kind === "refused";
+  return kind === "unauthorized" || kind === "forbidden" || kind === "rate_limited" || kind === "allowance_used" || kind === "no_key" || kind === "refused";
 }
 
 export function buildUrl(ref: TickerRef, kind: ChartKind, days: number): string {
@@ -87,19 +89,30 @@ export function isDifferentAsset(requested: string, returned: string): boolean {
   return requested.trim().toUpperCase() !== returned.trim().toUpperCase();
 }
 
-function errorFields(body: string): { code: string | null; message: string | null } {
+function errorFields(body: string): { code: string | null; message: string | null; resetsAt: string | null } {
   try {
     const json: unknown = JSON.parse(body);
     if (isRecord(json) && isRecord(json.error)) {
+      const resets = json.error.resets_at ?? json.resets_at;
       return {
         code: typeof json.error.code === "string" ? json.error.code : null,
         message: typeof json.error.message === "string" ? json.error.message : null,
+        resetsAt: typeof resets === "string" ? resets : null,
       };
     }
   } catch {
     // not JSON: fall through
   }
-  return { code: null, message: null };
+  return { code: null, message: null, resetsAt: null };
+}
+
+/** Error codes of a 429 that mean the monthly allowance of the key is used up, not a short-lived limit. */
+const ALLOWANCE_CODES = new Set(["credits_exhausted", "insufficient_credits"]);
+
+/** `The monthly request allowance for this key is used up. It resets on 1 Jan 2027.` (no date when the answer has none) */
+export function allowanceMessage(resetsAt: string | null): string {
+  const base = "The monthly request allowance for this key is used up.";
+  return resetsAt && /^\d{4}-\d{2}-\d{2}/.test(resetsAt) ? `${base} It resets on ${formatDay(resetsAt)}.` : base;
 }
 
 function header(headers: Record<string, string>, name: string): string | undefined {
@@ -128,7 +141,7 @@ export function interpretResponse(
       : { ok: false, kind: "bad_response", status, message: "AssetFeed sent an answer this add-on does not understand." };
   }
 
-  const { code, message } = errorFields(response.body);
+  const { code, message, resetsAt } = errorFields(response.body);
 
   if (status === 401) {
     return { ok: false, kind: "unauthorized", status, message: "AssetFeed did not accept the API key (401). Check that it is copied in full and has not been revoked." };
@@ -140,6 +153,9 @@ export function interpretResponse(
     return { ok: false, kind: "forbidden", status, message: `AssetFeed refused this key (403)${message ? `: ${message}` : "."}` };
   }
   if (status === 429) {
+    if (code !== null && ALLOWANCE_CODES.has(code)) {
+      return { ok: false, kind: "allowance_used", status, message: allowanceMessage(resetsAt) };
+    }
     const retry = Number(header(response.headers, "retry-after"));
     const retryAfterSecs = Number.isFinite(retry) && retry > 0 ? retry : undefined;
     return { ok: false, kind: "rate_limited", status, retryAfterSecs, message: "The AssetFeed request limit for this key is reached (429)." };

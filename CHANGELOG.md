@@ -4,6 +4,19 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-17
+
+### Added
+- More coins asked for by their AssetFeed name: SHIB, UNI, ATOM, XLM, HBAR, NEAR, APT, ARB, OP, ETC, FIL, ICP, XMR, POL, MATIC, TON (as `gram`), USDT and USDC.
+- When a refused request will not clear by waiting, the page says so and shows the date it is available again, both after **Update data** and when a row is opened.
+
+### Fixed
+- A coin asked for by its AssetFeed name (for example TON) no longer shows the "Matched by ticker ... check it is the same company" hint; the match is by name, not by ticker.
+
+### Changed
+- A coin the add-on does not know yet now says "This add-on does not support this coin yet" in the list and in the sentiment panel. The old wording suggested that AssetFeed lacked the coin.
+- Stored answers are kept under a new name (`cache.v3`) and older ones are removed, so earlier "not supported yet" rows do not linger for a day.
+
 ## [0.1.1] - 2026-12-17
 
 ### Fixed

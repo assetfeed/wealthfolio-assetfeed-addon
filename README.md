@@ -37,7 +37,7 @@ The key is kept in Wealthfolio's secret storage (the system keychain on desktop)
 
 ## How many requests it uses
 
-AssetFeed counts requests against your key, so the add-on keeps them low and predictable:
+Your key has a monthly request allowance, and AssetFeed counts every request against it, so the add-on keeps them low and predictable:
 
 - Nothing is requested until you press **Update data**. The button shows how many requests it will send.
 - One update asks about **at most 25 tickers**, with **one request per ticker**. Your watchlist goes first, then your positions from largest to smallest. If you have more, the rest wait for the next update.
@@ -46,6 +46,8 @@ AssetFeed counts requests against your key, so the add-on keeps them low and pre
 - Some keys cover fewer days of history than the 7 days the add-on asks for. In that case AssetFeed answers with a "history limit" message; the add-on then asks for the days your key covers, remembers that for a week, and shows a note. This can cost one extra request, but an update never sends more than 25.
 
 If AssetFeed answers **401** (key not accepted), **403** (not allowed) or **429** (request limit reached), the update stops at once and the page says why; tickers already read are kept. A **422** for one ticker only means "no data" for it, and the update goes on.
+
+When the monthly request allowance of the key is used up, AssetFeed answers 429 as well. The page then says so and shows the date it resets, instead of suggesting to try again later. Updating, and opening a row for its sentiment, work again from that date.
 
 ## Permissions and what leaves your computer
 
@@ -62,8 +64,8 @@ Sent to AssetFeed: the ticker symbol, its type (stock, ETF or crypto) and your A
 ## Notes on matching tickers
 
 - Stocks and ETFs are matched by ticker. `BRK-B` is looked up as `BRK.B`. If AssetFeed answers with a different identifier than the one asked for, it is another company and the row shows **not listed**.
-- Crypto pairs such as `BTC-USD` are read as the coin `BTC`. AssetFeed names coins by a slug and answers with it, so these coins are asked for by slug and the answer must carry that same slug: BTC `bitcoin`, ETH `ethereum`, SOL `solana`, DOGE `dogecoin`, ADA `cardano`, TRX `tron`, XRP `xrp`, BNB `bnb`, LINK `chainlink`, AVAX `avalanche`, DOT `polkadot-new`, LTC `litecoin`, BCH `bitcoin-cash`. The page always shows the ticker, never the slug.
-- Any other coin is asked for by its ticker. If AssetFeed answers with a different identifier, the row says **not supported yet**: the coin is not covered yet, and the add-on does not guess.
+- Crypto pairs such as `BTC-USD` are read as the coin `BTC`. AssetFeed names coins by a slug and answers with it, so these coins are asked for by slug and the answer must carry that same slug: BTC `bitcoin`, ETH `ethereum`, SOL `solana`, DOGE `dogecoin`, ADA `cardano`, TRX `tron`, XRP `xrp`, BNB `bnb`, LINK `chainlink`, AVAX `avalanche`, DOT `polkadot-new`, LTC `litecoin`, BCH `bitcoin-cash`, SHIB `shiba-inu`, UNI `uniswap`, ATOM `cosmos`, XLM `stellar`, HBAR `hedera`, NEAR `near-protocol`, APT `aptos`, ARB `arbitrum`, OP `optimism-ethereum`, ETC `ethereum-classic`, FIL `filecoin`, ICP `internet-computer`, XMR `monero`, POL and MATIC `polygon-ecosystem-token`, TON `gram`, USDT `tether`, USDC `usd-coin`. The page always shows the ticker, never the slug. TON is `gram` because AssetFeed lists Toncoin as "Gram (prev. Toncoin)", while asking by the ticker TON returns a different token.
+- Any other coin is asked for by its ticker. If AssetFeed answers with a different identifier, the row says **not supported yet**. That means this add-on does not know the coin's name at AssetFeed, not that AssetFeed has no data for it, and the add-on does not guess.
 - The same symbol can belong to different companies on different exchanges. When the company name AssetFeed returns shares no word with the name in Wealthfolio, the row says so; check it before relying on the numbers.
 - Bonds, mutual funds, options, cash and other assets are not looked up.
 - A holding Wealthfolio has not classified yet is looked up as a stock.

@@ -17,6 +17,24 @@ describe("coin slugs", () => {
       DOT: "polkadot-new",
       LTC: "litecoin",
       BCH: "bitcoin-cash",
+      SHIB: "shiba-inu",
+      UNI: "uniswap",
+      ATOM: "cosmos",
+      XLM: "stellar",
+      HBAR: "hedera",
+      NEAR: "near-protocol",
+      APT: "aptos",
+      ARB: "arbitrum",
+      OP: "optimism-ethereum",
+      ETC: "ethereum-classic",
+      FIL: "filecoin",
+      ICP: "internet-computer",
+      XMR: "monero",
+      POL: "polygon-ecosystem-token",
+      MATIC: "polygon-ecosystem-token",
+      TON: "gram",
+      USDT: "tether",
+      USDC: "usd-coin",
     });
   });
 
@@ -25,6 +43,13 @@ describe("coin slugs", () => {
     expect(lookupIdentifier({ assetClass: "crypto", identifier: "dot" })).toBe("polkadot-new");
     expect(lookupIdentifier({ assetClass: "crypto", identifier: "PEPE" })).toBe("PEPE");
     expect(lookupIdentifier({ assetClass: "stock", identifier: "BRK.B" })).toBe("BRK.B");
+  });
+
+  it("asks for TON as gram (the ticker TON returns another token) and for POL and MATIC as one coin", () => {
+    expect(lookupIdentifier({ assetClass: "crypto", identifier: "TON" })).toBe("gram");
+    expect(lookupIdentifier({ assetClass: "crypto", identifier: "UNI" })).toBe("uniswap");
+    expect(lookupIdentifier({ assetClass: "crypto", identifier: "MATIC" })).toBe(lookupIdentifier({ assetClass: "crypto", identifier: "POL" }));
+    expect(isUnsupportedCoin({ assetClass: "crypto", identifier: "TON" })).toBe(false);
   });
 
   it("never turns a stock or ETF into a coin, even when the ticker equals a coin's", () => {

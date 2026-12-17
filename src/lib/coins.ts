@@ -18,6 +18,25 @@ export const COIN_SLUGS: Readonly<Record<string, string>> = {
   DOT: "polkadot-new",
   LTC: "litecoin",
   BCH: "bitcoin-cash",
+  SHIB: "shiba-inu",
+  UNI: "uniswap",
+  ATOM: "cosmos",
+  XLM: "stellar",
+  HBAR: "hedera",
+  NEAR: "near-protocol",
+  APT: "aptos",
+  ARB: "arbitrum",
+  OP: "optimism-ethereum",
+  ETC: "ethereum-classic",
+  FIL: "filecoin",
+  ICP: "internet-computer",
+  XMR: "monero",
+  POL: "polygon-ecosystem-token",
+  MATIC: "polygon-ecosystem-token",
+  // AssetFeed lists Toncoin as "Gram (prev. Toncoin)"; asking by the ticker TON returns another token.
+  TON: "gram",
+  USDT: "tether",
+  USDC: "usd-coin",
 };
 
 type Ref = Pick<TickerRef, "assetClass" | "identifier">;
@@ -35,7 +54,7 @@ export function lookupIdentifier(ref: Ref): string {
   return hasKnownSlug(ref) ? COIN_SLUGS[ref.identifier.toUpperCase()] : ref.identifier;
 }
 
-/** A coin outside the table whose answer did not match what was asked: AssetFeed does not cover it yet. */
+/** A coin outside the table whose answer did not match what was asked: this add-on does not know its name at AssetFeed, so it cannot ask for it. */
 export function isUnsupportedCoin(ref: Ref): boolean {
   return ref.assetClass === "crypto" && !hasKnownSlug(ref);
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  allowanceMessage,
   buildUrl,
   fetchChart,
   interpretResponse,
   isDifferentAsset,
+  isFatal,
   parseChartResponse,
   parsePlanLimitDays,
   SECRET_KEY,
@@ -73,6 +75,21 @@ describe("interpretResponse", () => {
     expect(interpretResponse(res(403, err("forbidden", "Nope")))).toMatchObject({ ok: false, kind: "forbidden" });
     expect(interpretResponse(res(429, "", { "Retry-After": "120" }))).toMatchObject({ ok: false, kind: "rate_limited", retryAfterSecs: 120 });
     expect(interpretResponse(res(429, ""))).toMatchObject({ ok: false, kind: "rate_limited", retryAfterSecs: undefined });
+  });
+  it("429 with credits_exhausted or insufficient_credits is the used-up allowance, with the date from resets_at", () => {
+    const body = (code: string, extra: Record<string, unknown> = {}) => JSON.stringify({ success: false, error: { code, message: "x", ...extra } });
+    const text = "The monthly request allowance for this key is used up. It resets on 1 Jan 2027.";
+    expect(interpretResponse(res(429, body("credits_exhausted", { resets_at: "2027-01-01T00:00:00Z" })))).toMatchObject({ ok: false, kind: "allowance_used", status: 429, message: text });
+    expect(interpretResponse(res(429, body("insufficient_credits", { resets_at: "2027-01-01T00:00:00Z" })))).toMatchObject({ kind: "allowance_used", message: text });
+    expect(interpretResponse(res(429, body("credits_exhausted", { resets_at: "2027-02-01T00:00:00+03:00" })))).toMatchObject({ message: expect.stringContaining("1 Feb 2027") });
+    expect(allowanceMessage(null)).toBe("The monthly request allowance for this key is used up.");
+    expect(allowanceMessage("soon")).toBe("The monthly request allowance for this key is used up.");
+    expect(isFatal("allowance_used")).toBe(true);
+    expect(interpretResponse(res(429, body("credits_exhausted")))).toMatchObject({ kind: "allowance_used", message: "The monthly request allowance for this key is used up." });
+  });
+  it("other 429 answers stay rate_limited, even with unrelated codes", () => {
+    expect(interpretResponse(res(429, err("rate_limited", "x"), { "Retry-After": "30" }))).toMatchObject({ kind: "rate_limited", retryAfterSecs: 30 });
+    expect(interpretResponse(res(429, err("too_many_requests", "x")))).toMatchObject({ kind: "rate_limited" });
   });
   it("403 tier_restricted carries the plan limit", () => {
     const msg = "Your Free plan includes up to 3 days of history; you asked for 7. Request 3 days, upgrade your plan, or email x for longer history.";
