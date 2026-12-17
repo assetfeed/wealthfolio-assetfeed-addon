@@ -1,7 +1,7 @@
 {
   "id": "assetfeed",
   "name": "AssetFeed",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Daily post counts and sentiment for your holdings and a short watchlist, with data from AssetFeed. Independent add-on, not affiliated with Wealthfolio.",
   "author": "AssetFeed",
   "main": "dist/addon.js",

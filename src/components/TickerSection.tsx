@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge, Card, CardContent } from "@wealthfolio/ui";
-import { hasKnownSlug } from "../lib/coins";
 import { formatDay, formatDayRange } from "../lib/dates";
-import { namesLookDifferent, tickerKey } from "../lib/tickers";
+import { matchHint, tickerKey } from "../lib/tickers";
 import type { CacheState, SentimentReading, TickerRef } from "../lib/types";
 
 export type SentimentView =
@@ -67,10 +66,8 @@ export function TickerSection({ title, description, empty, tickers, cache, expan
                             {entry?.outcome.status === "ok" ? entry.outcome.name ?? ref.name : ref.name}
                           </span>
                         )}
-                        {entry?.outcome.status === "ok" && entry.outcome.name && ref.name && !hasKnownSlug(ref) && namesLookDifferent(ref.name, entry.outcome.name) && (
-                          <span className="block text-xs text-amber-600 dark:text-amber-500">
-                            Matched by ticker. Wealthfolio calls it “{ref.name}”: check it is the same company.
-                          </span>
+                        {entry?.outcome.status === "ok" && matchHint(ref, entry.outcome.name) && (
+                          <span className="block text-xs text-amber-600 dark:text-amber-500">{matchHint(ref, entry.outcome.name)}</span>
                         )}
                       </span>
                       <Cells entry={entry} />

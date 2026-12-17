@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COIN_SLUGS, hasKnownSlug, isUnsupportedCoin, lookupIdentifier } from "../src/lib/coins";
+import { COIN_SLUGS, hasKnownSlug, isUnsupportedCoin, lookupIdentifier, stripCoinNumber } from "../src/lib/coins";
 
 describe("coin slugs", () => {
   it("holds exactly the agreed table", () => {
@@ -50,6 +50,16 @@ describe("coin slugs", () => {
     expect(lookupIdentifier({ assetClass: "crypto", identifier: "UNI" })).toBe("uniswap");
     expect(lookupIdentifier({ assetClass: "crypto", identifier: "MATIC" })).toBe(lookupIdentifier({ assetClass: "crypto", identifier: "POL" }));
     expect(isUnsupportedCoin({ assetClass: "crypto", identifier: "TON" })).toBe(false);
+  });
+
+  it("strips 3 to 6 digits only from the letters of a coin in the table", () => {
+    expect(stripCoinNumber("UNI7083")).toBe("UNI");
+    expect(stripCoinNumber("TON11419")).toBe("TON");
+    expect(stripCoinNumber("APT21794")).toBe("APT");
+    expect(stripCoinNumber("PEPE24478")).toBe("PEPE24478");
+    expect(stripCoinNumber("UNI12")).toBe("UNI12");
+    expect(stripCoinNumber("UNI1234567")).toBe("UNI1234567");
+    expect(stripCoinNumber("CONSTRUCTOR123")).toBe("CONSTRUCTOR123");
   });
 
   it("never turns a stock or ETF into a coin, even when the ticker equals a coin's", () => {

@@ -1,3 +1,4 @@
+import { COIN_SLUGS, hasKnownSlug, stripCoinNumber } from "./coins";
 import type { AssetClass, TickerRef, WatchItem } from "./types";
 
 /**
@@ -57,12 +58,12 @@ export function classifyHolding(holding: HoldingLike): AssetClass | null {
 
 /**
  * Turns a symbol as Wealthfolio or the user writes it into the identifier AssetFeed uses.
- * `BRK-B` -> `BRK.B` (a share class), `BTC-USD` -> `BTC`, `$aapl` -> `AAPL`. Null when it cannot be a ticker.
+ * `BRK-B` -> `BRK.B` (a share class), `BTC-USD` -> `BTC`, `UNI7083-USD` -> `UNI`, `$aapl` -> `AAPL`. Null when it cannot be a ticker.
  */
 export function toIdentifier(assetClass: AssetClass, raw: string): string | null {
   let symbol = raw.trim().replace(/^[$#]/, "").toUpperCase();
   if (assetClass === "crypto") {
-    symbol = symbol.replace(QUOTE_SUFFIX, "");
+    symbol = stripCoinNumber(symbol.replace(QUOTE_SUFFIX, ""));
   } else {
     symbol = symbol.replace(/-([A-Z])$/, ".$1");
   }
@@ -166,4 +167,17 @@ export function namesLookDifferent(a: string, b: string): boolean {
   if (wordsA.size === 0 || wordsB.size === 0) return false;
   for (const word of wordsA) if (wordsB.has(word)) return false;
   return true;
+}
+
+/**
+ * Hint shown under a row when the name Wealthfolio has for a holding looks unrelated to the name AssetFeed answered with,
+ * or null when the names agree. A coin from the table is matched by its slug, so the slug's words count as part of the
+ * AssetFeed name: "Bitcoin USD", "Toncoin USD" and "USD Coin USD" pass, "TON Token USD" against "Gram (prev. Toncoin)" does not.
+ */
+export function matchHint(ref: TickerRef, assetfeedName: string | null | undefined): string | null {
+  if (!ref.name || !assetfeedName) return null;
+  const known = hasKnownSlug(ref);
+  const theirs = known ? `${assetfeedName} ${COIN_SLUGS[ref.identifier.toUpperCase()].replace(/-/g, " ")}` : assetfeedName;
+  if (!namesLookDifferent(ref.name, theirs)) return null;
+  return `Matched by ticker. Wealthfolio calls it \u201c${ref.name}\u201d: check it is the same ${ref.assetClass === "crypto" ? "coin" : "company"}.`;
 }

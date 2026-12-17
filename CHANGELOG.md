@@ -4,6 +4,12 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-17
+
+### Fixed
+- Coins that Yahoo writes with a number (`UNI7083-USD`, `TON11419-USD`, `APT21794-USD`) are read as the plain ticker, so they are found at AssetFeed and shown as `UNI`, `TON`, `APT`. This applies to crypto symbols made of letters and 3 to 6 digits whose letters are a coin the add-on knows; other tickers are unchanged.
+- The "Matched by ticker ... check it is the same coin" note is back for known coins whose Wealthfolio name looks unrelated to the AssetFeed name (such as "TON Token USD" against "Gram (prev. Toncoin)"). It stays hidden for names that agree, such as "Toncoin USD", "Bitcoin USD" and "USD Coin USD".
+
 ## [0.1.2] - 2026-12-17
 
 ### Added

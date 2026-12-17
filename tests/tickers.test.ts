@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addWatchItem,
+  matchHint,
   namesLookDifferent,
   classifyHolding,
   collectPositions,
@@ -54,6 +55,26 @@ describe("toIdentifier", () => {
     expect(toIdentifier("crypto", "eth/usdt")).toBe("ETH");
     expect(toIdentifier("crypto", "$sol")).toBe("SOL");
   });
+  it("drops the number Yahoo adds to some coins, only for coins in the table", () => {
+    expect(toIdentifier("crypto", "UNI7083-USD")).toBe("UNI");
+    expect(toIdentifier("crypto", "TON11419-USD")).toBe("TON");
+    expect(toIdentifier("crypto", "APT21794-USD")).toBe("APT");
+    expect(toIdentifier("crypto", "uni7083")).toBe("UNI");
+    expect(toIdentifier("crypto", "MATIC3890-USD")).toBe("MATIC");
+    expect(toIdentifier("crypto", "UNI123456")).toBe("UNI"); // 6 digits
+    expect(toIdentifier("crypto", "UNI123")).toBe("UNI"); // 3 digits
+  });
+  it("leaves every other ticker as it is", () => {
+    expect(toIdentifier("crypto", "PEPE24478-USD")).toBe("PEPE24478"); // letters not in the table
+    expect(toIdentifier("crypto", "UNI12")).toBe("UNI12"); // too few digits
+    expect(toIdentifier("crypto", "UNI1234567")).toBe("UNI1234567"); // too many digits
+    expect(toIdentifier("crypto", "UNI7083X")).toBe("UNI7083X");
+    expect(toIdentifier("crypto", "UNI")).toBe("UNI");
+    expect(toIdentifier("crypto", "UNI.7083")).toBe("UNI.7083");
+    expect(toIdentifier("stock", "UNI7083")).toBe("UNI7083"); // not crypto
+    expect(toIdentifier("etf", "TON11419")).toBe("TON11419");
+    expect(toIdentifier("stock", "BRK-B")).toBe("BRK.B");
+  });
   it("rejects things that are not tickers", () => {
     expect(toIdentifier("stock", "")).toBeNull();
     expect(toIdentifier("stock", "A B")).toBeNull();
@@ -102,6 +123,48 @@ describe("watchlist", () => {
     expect(
       parseWatchlist(JSON.stringify([{ assetClass: "stock", identifier: "aapl" }, { assetClass: "bonds", identifier: "X" }, { assetClass: "stock", identifier: "AAPL" }, 7, null])),
     ).toEqual([{ assetClass: "stock", identifier: "AAPL" }]);
+  });
+});
+
+describe("coins held under a numbered Yahoo symbol", () => {
+  it("are listed under the plain ticker and merged with the same coin held without a number", () => {
+    const list = collectPositions([
+      holding("UNI7083-USD", { instrumentType: "CRYPTO", name: "Uniswap USD" }, 50),
+      holding("TON11419-USD", { instrumentType: "CRYPTO", name: "Toncoin USD" }, 30),
+      holding("TON-USD", { instrumentType: "CRYPTO", name: "Toncoin USD" }, 5),
+      holding("PEPE24478-USD", { instrumentType: "CRYPTO", name: "Pepe USD" }, 1),
+    ]);
+    expect(list.map((t) => `${t.assetClass}:${t.identifier}`)).toEqual(["crypto:UNI", "crypto:TON", "crypto:PEPE24478"]);
+  });
+  it("can be put on the watchlist with the number", () => {
+    expect(addWatchItem([], "crypto", "APT21794-USD")).toEqual({ ok: true, list: [{ assetClass: "crypto", identifier: "APT" }] });
+  });
+});
+
+describe("matchHint", () => {
+  const coin = (identifier: string, name?: string) => ({ assetClass: "crypto" as const, identifier, ...(name ? { name } : {}) });
+
+  it("warns for TON when Wealthfolio calls it 'TON Token USD' and AssetFeed 'Gram (prev. Toncoin)'", () => {
+    expect(matchHint(coin("TON", "TON Token USD"), "Gram (prev. Toncoin)")).toBe(
+      "Matched by ticker. Wealthfolio calls it \u201cTON Token USD\u201d: check it is the same coin.",
+    );
+  });
+  it("stays quiet for Toncoin USD, Bitcoin USD and USD Coin USD", () => {
+    expect(matchHint(coin("TON", "Toncoin USD"), "Gram (prev. Toncoin)")).toBeNull();
+    expect(matchHint(coin("BTC", "Bitcoin USD"), "Bitcoin")).toBeNull();
+    expect(matchHint(coin("USDC", "USD Coin USD"), "USD Coin")).toBeNull();
+    expect(matchHint(coin("USDC", "USD Coin USD"), "USDC")).toBeNull(); // whichever way AssetFeed names it, the slug usd-coin agrees
+  });
+  it("warns for a coin from the table whose names have nothing in common", () => {
+    expect(matchHint(coin("UNI", "Unilever Token USD"), "Uniswap")).toMatch(/same coin\.$/);
+  });
+  it("says company for stocks and keeps judging them as before", () => {
+    expect(matchHint({ assetClass: "stock", identifier: "VOD", name: "Vodafone Group Plc" }, "Vodacom Holdings")).toMatch(/same company\.$/);
+    expect(matchHint({ assetClass: "stock", identifier: "AAPL", name: "Apple Inc." }, "Apple Inc.")).toBeNull();
+  });
+  it("has nothing to say without both names", () => {
+    expect(matchHint(coin("TON"), "Gram")).toBeNull();
+    expect(matchHint(coin("TON", "TON Token USD"), null)).toBeNull();
   });
 });
 
