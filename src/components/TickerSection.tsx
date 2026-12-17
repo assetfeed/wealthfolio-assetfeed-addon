@@ -7,6 +7,7 @@ import type { CacheState, SentimentReading, TickerRef } from "../lib/types";
 export type SentimentView =
   | { state: "loading" }
   | { state: "error"; message: string }
+  | { state: "unmatched"; kind: "not_listed" | "unsupported" }
   | { state: "done"; reading: Pick<SentimentReading, "value" | "date"> };
 
 interface Props {
@@ -85,7 +86,12 @@ export function TickerSection({ title, description, empty, tickers, cache, expan
                       </button>
                     )}
                   </div>
-                  {open && <SentimentPanel view={sentiment[key]} unlisted={entry?.outcome.status === "not_listed"} />}
+                  {open && (
+                    <SentimentPanel
+                      view={sentiment[key]}
+                      unmatched={entry?.outcome.status === "not_listed" || entry?.outcome.status === "unsupported" ? entry.outcome.status : undefined}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -107,6 +113,14 @@ function Cells({ entry }: { entry: CacheState["entries"][string] | undefined }) 
     );
   }
   const { outcome } = entry;
+  if (outcome.status === "unsupported") {
+    return (
+      <>
+        <span className="af-cell-extra text-muted-foreground">not supported yet</span>
+        <span className="af-cell-extra text-xs text-muted-foreground">AssetFeed does not cover this coin yet</span>
+      </>
+    );
+  }
   if (outcome.status === "not_listed") {
     return (
       <>
@@ -151,14 +165,17 @@ function Cells({ entry }: { entry: CacheState["entries"][string] | undefined }) 
   );
 }
 
-function SentimentPanel({ view, unlisted }: { view: SentimentView | undefined; unlisted: boolean }) {
+function SentimentPanel({ view, unmatched }: { view: SentimentView | undefined; unmatched: "not_listed" | "unsupported" | undefined }) {
+  const kind = unmatched ?? (view?.state === "unmatched" ? view.kind : undefined);
   return (
     <div className="border-t bg-muted/30 px-3 py-3 text-sm" aria-live="polite">
-      {unlisted ? (
+      {kind === "unsupported" ? (
+        <p className="text-muted-foreground">AssetFeed does not support this coin yet, so there is no sentiment to show.</p>
+      ) : kind === "not_listed" ? (
         <p className="text-muted-foreground">Not listed at AssetFeed, so there is no sentiment to show.</p>
       ) : !view || view.state === "loading" ? (
         <p className="text-muted-foreground">Loading sentiment…</p>
-      ) : view.state === "error" ? (
+      ) : view.state === "unmatched" ? null : view.state === "error" ? (
         <p className="text-destructive">{view.message}</p>
       ) : view.reading.value === null ? (
         <p className="text-muted-foreground">Not enough posts in the latest days to tell the sentiment.</p>

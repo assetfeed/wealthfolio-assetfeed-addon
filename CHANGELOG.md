@@ -4,6 +4,13 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-17
+
+### Fixed
+- Coins were shown as "not listed". For a coin AssetFeed answers with its slug (BTC comes back as `bitcoin`), which was taken for a different asset. Known coins (BTC, ETH, SOL, DOGE, ADA, TRX, XRP, BNB, LINK, AVAX, DOT, LTC, BCH) are now asked for by slug and the answer must carry that slug. The page still shows the ticker.
+- A coin outside that list is asked for by ticker. If the answer carries another identifier, the row says **not supported yet** instead of "not listed". Stocks and ETFs behave as before.
+- Answers stored by 0.1.0 are discarded, so a wrong "not listed" is not kept for another day.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

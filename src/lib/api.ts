@@ -1,3 +1,4 @@
+import { lookupIdentifier } from "./coins";
 import type { ParsedChart, SeriesPoint, TickerRef } from "./types";
 
 export const API_URL = "https://api.assetfeed.com/api/v2/get_chart_data";
@@ -45,7 +46,7 @@ export function isFatal(kind: FetchFailureKind): boolean {
 export function buildUrl(ref: TickerRef, kind: ChartKind, days: number): string {
   const params = new URLSearchParams({
     class: ref.assetClass,
-    identifier: ref.identifier,
+    identifier: lookupIdentifier(ref),
     kind,
     days: String(days),
   });
@@ -78,7 +79,10 @@ export function parseChartResponse(body: string): ParsedChart | null {
   return { identifier: asset.identifier, name: typeof asset.name === "string" ? asset.name : null, series: points };
 }
 
-/** True when AssetFeed answered with another company than the one asked for. */
+/**
+ * True when the identifier in the answer is not the one asked for. Pass what was asked
+ * (`lookupIdentifier`), not the ticker: for a coin the answer carries the slug.
+ */
 export function isDifferentAsset(requested: string, returned: string): boolean {
   return requested.trim().toUpperCase() !== returned.trim().toUpperCase();
 }

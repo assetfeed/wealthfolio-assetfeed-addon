@@ -149,6 +149,93 @@ describe("refreshTickers", () => {
   });
 });
 
+/** What the live API answers for a coin: the identifier is the slug, not the ticker. */
+const coinBody = (slug: string, name: string, values: number[], kind: "mentions" | "index" = "mentions") =>
+  JSON.stringify({
+    success: true,
+    data: { asset: { class: "crypto", identifier: slug, name }, kind, unit: "mentions per day", days: 7, series: series(values) },
+    meta: null,
+  });
+
+describe("coins are asked for by slug", () => {
+  it("BTC: asks bitcoin, accepts the answer 'bitcoin' and shows data under the ticker BTC", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("bitcoin", "Bitcoin", [400, 410, 420, 400, 430, 410, 900]) }));
+    const r = await refreshTickers(network, [tick("BTC", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("bitcoin");
+    expect(urls[0].searchParams.get("class")).toBe("crypto");
+    const entry = freshEntry(r.cache, "crypto:BTC", NOW)!;
+    expect(entry.outcome).toMatchObject({ status: "ok", identifier: "bitcoin", name: "Bitcoin", stats: { lastValue: 900, elevated: true } });
+  });
+
+  it("ETH: asks ethereum and accepts 'ethereum'", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("ethereum", "Ethereum", [200, 210, 190, 200, 205, 195, 210]) }));
+    const r = await refreshTickers(network, [tick("ETH", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("ethereum");
+    expect(freshEntry(r.cache, "crypto:ETH", NOW)!.outcome).toMatchObject({ status: "ok", stats: { lastValue: 210, elevated: false } });
+  });
+
+  it("accepts the answer only when the identifier equals what was asked", async () => {
+    // Asked "bitcoin" but answered with another coin's slug: not accepted.
+    const { network } = fakeNetwork(() => ({ status: 200, body: coinBody("bitcoin-cash", "Bitcoin Cash", [5, 5, 5]) }));
+    const r = await refreshTickers(network, [tick("BTC", "crypto")], emptyCache(), opts);
+    expect(freshEntry(r.cache, "crypto:BTC", NOW)!.outcome.status).not.toBe("ok");
+  });
+
+  it("a coin outside the table is asked by ticker and accepted when the answer matches", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("TON", "Toncoin", [10, 10, 10, 30]) }));
+    const r = await refreshTickers(network, [tick("TON", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("TON");
+    expect(freshEntry(r.cache, "crypto:TON", NOW)!.outcome.status).toBe("ok");
+  });
+
+  it("a coin outside the table with another identifier in the answer is 'not supported yet', not 'not listed'", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: coinBody("pepe-2", "Pepe 2.0", [1, 2, 3]) }));
+    const r = await refreshTickers(network, [tick("PEPE", "crypto")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("PEPE");
+    expect(freshEntry(r.cache, "crypto:PEPE", NOW)!.outcome).toEqual({ status: "unsupported", matchedIdentifier: "pepe-2" });
+    // Remembered for the day like every other answer.
+    const again = await refreshTickers(network, [tick("PEPE", "crypto")], r.cache, opts);
+    expect(again.requests).toBe(0);
+  });
+
+  it("stocks and ETFs are unchanged: asked by ticker, a different company stays 'not listed'", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: okBody("AAPL", [1, 2, 3]) }));
+    const r = await refreshTickers(network, [tick("APLE"), tick("SPY", "etf")], emptyCache(), opts);
+    expect(urls.map((u) => u.searchParams.get("identifier"))).toEqual(["APLE", "SPY"]);
+    expect(freshEntry(r.cache, "stock:APLE", NOW)!.outcome).toEqual({ status: "not_listed", matchedIdentifier: "AAPL" });
+  });
+
+  it("a ticker that equals a coin's but is a stock is not turned into the coin", async () => {
+    const { network, urls } = fakeNetwork((url) => ({ status: 200, body: okBody(url.searchParams.get("identifier")!, [10, 10, 10, 10]) }));
+    await refreshTickers(network, [tick("LINK", "stock")], emptyCache(), opts);
+    expect(urls[0].searchParams.get("identifier")).toBe("LINK");
+    expect(urls[0].searchParams.get("class")).toBe("stock");
+  });
+});
+
+describe("sentiment of coins", () => {
+  const idx = (slug: string, values: (number | null)[]) => coinBody(slug, "n", values as number[], "index");
+
+  it("BTC sentiment is asked by slug and read from the slug answer", async () => {
+    const { network, urls } = fakeNetwork(() => ({ status: 200, body: idx("bitcoin", [55, 61]) }));
+    const r = await loadSentiment(network, tick("BTC", "crypto"), emptyCache(), NOW);
+    expect(urls[0].searchParams.get("identifier")).toBe("bitcoin");
+    expect(urls[0].searchParams.get("kind")).toBe("index");
+    expect(r).toMatchObject({ ok: true, value: 61, requested: true });
+    expect((r as { unmatched?: string }).unmatched).toBeUndefined();
+  });
+
+  it("a coin outside the table whose answer does not match is reported as unsupported", async () => {
+    const { network } = fakeNetwork(() => ({ status: 200, body: idx("pepe-2", [70]) }));
+    expect(await loadSentiment(network, tick("PEPE", "crypto"), emptyCache(), NOW)).toMatchObject({ ok: true, value: null, unmatched: "unsupported" });
+  });
+
+  it("a stock with another company in the answer is reported as not listed", async () => {
+    const { network } = fakeNetwork(() => ({ status: 200, body: okBody("AAPL", [70]) }));
+    expect(await loadSentiment(network, tick("APLE"), emptyCache(), NOW)).toMatchObject({ ok: true, value: null, unmatched: "not_listed" });
+  });
+});
+
 describe("staleTickers", () => {
   it("lists only tickers without a fresh answer", async () => {
     const { network } = fakeNetwork(happy);
@@ -201,6 +288,8 @@ describe("cache storage", () => {
     const r = await refreshTickers(network, [tick("AAPL"), tick("MSFT")], emptyCache(), opts);
     const back = parseCache(JSON.stringify(r.cache));
     expect(Object.keys(back.entries).sort()).toEqual(["stock:AAPL", "stock:MSFT"]);
+    const unsupported = { v: 1, entries: { "crypto:PEPE": { fetchedAt: 1, outcome: { status: "unsupported", matchedIdentifier: "pepe-2" } } }, sentiment: {} };
+    expect(parseCache(JSON.stringify(unsupported)).entries["crypto:PEPE"]?.outcome.status).toBe("unsupported");
     expect(parseCache("garbage")).toEqual(emptyCache());
     expect(parseCache(JSON.stringify({ v: 2, entries: {} }))).toEqual(emptyCache());
     expect(parseCache(JSON.stringify({ v: 1, entries: { a: { fetchedAt: 1, outcome: { status: "ok" } }, b: 5 } })).entries).toEqual({});

@@ -20,7 +20,9 @@ describe("buildUrl", () => {
     expect(buildUrl({ assetClass: "stock", identifier: "AAPL" }, "mentions", 7)).toBe(
       "https://api.assetfeed.com/api/v2/get_chart_data?class=stock&identifier=AAPL&kind=mentions&days=7",
     );
-    expect(buildUrl({ assetClass: "crypto", identifier: "BTC" }, "index", 3)).toContain("class=crypto&identifier=BTC&kind=index&days=3");
+    expect(buildUrl({ assetClass: "crypto", identifier: "BTC" }, "index", 3)).toContain("class=crypto&identifier=bitcoin&kind=index&days=3");
+    expect(buildUrl({ assetClass: "crypto", identifier: "PEPE" }, "mentions", 7)).toContain("class=crypto&identifier=PEPE&kind=mentions&days=7");
+    expect(buildUrl({ assetClass: "etf", identifier: "SPY" }, "mentions", 7)).toContain("class=etf&identifier=SPY&");
   });
   it("encodes identifiers", () => {
     expect(buildUrl({ assetClass: "stock", identifier: "A&B" }, "mentions", 7)).toContain("identifier=A%26B");

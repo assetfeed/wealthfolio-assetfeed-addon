@@ -7,10 +7,11 @@ import {
   type FetchFailureKind,
   type NetworkLike,
 } from "./api";
+import { isUnsupportedCoin, lookupIdentifier } from "./coins";
 import { freshEntry, freshSentiment, putOutcome, putSentiment } from "./cache";
 import { computeMentionStats, latestIndexPoint } from "./stats";
 import { tickerKey } from "./tickers";
-import type { CacheState, TickerRef } from "./types";
+import type { CacheState, TickerOutcome, TickerRef } from "./types";
 
 /** Tickers sent to AssetFeed in one update, at most one request each. */
 export const MAX_TICKERS_PER_REFRESH = 25;
@@ -70,8 +71,8 @@ export async function refreshTickers(
     if (result.ok) {
       consecutive = 0;
       const { chart } = result;
-      if (isDifferentAsset(ref.identifier, chart.identifier)) {
-        cache = putOutcome(cache, key, { status: "not_listed", matchedIdentifier: chart.identifier }, options.now());
+      if (isDifferentAsset(lookupIdentifier(ref), chart.identifier)) {
+        cache = putOutcome(cache, key, mismatchOutcome(ref, chart.identifier), options.now());
       } else {
         const stats = computeMentionStats(chart.series);
         cache = putOutcome(
@@ -123,7 +124,7 @@ export async function refreshTickers(
 }
 
 export type SentimentResult =
-  | { ok: true; cache: CacheState; value: number | null; date: string | null; requested: boolean }
+  | { ok: true; cache: CacheState; value: number | null; date: string | null; requested: boolean; unmatched?: "not_listed" | "unsupported" }
   | { ok: false; kind: FetchFailureKind; message: string; retryAfterSecs?: number };
 
 /**
@@ -147,8 +148,15 @@ export async function loadSentiment(
     }
     return { ok: false, kind: result.kind, message: result.message, retryAfterSecs: result.retryAfterSecs };
   }
-  if (isDifferentAsset(ref.identifier, result.chart.identifier)) {
-    return { ok: true, cache: persist(cache, key, now, null, null), value: null, date: null, requested: true };
+  if (isDifferentAsset(lookupIdentifier(ref), result.chart.identifier)) {
+    return {
+      ok: true,
+      cache: persist(cache, key, now, null, null),
+      value: null,
+      date: null,
+      requested: true,
+      unmatched: mismatchOutcome(ref, result.chart.identifier).status as "not_listed" | "unsupported",
+    };
   }
   const point = latestIndexPoint(result.chart.series);
   return {
@@ -158,6 +166,11 @@ export async function loadSentiment(
     date: point?.date ?? null,
     requested: true,
   };
+}
+
+/** What a wrong identifier in the answer means: another company for stocks and ETFs, a coin not covered yet for crypto. */
+function mismatchOutcome(ref: TickerRef, matched: string): TickerOutcome {
+  return isUnsupportedCoin(ref) ? { status: "unsupported", matchedIdentifier: matched } : { status: "not_listed", matchedIdentifier: matched };
 }
 
 function persist(cache: CacheState, key: string, now: number, value: number | null, date: string | null): CacheState {

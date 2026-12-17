@@ -174,7 +174,8 @@ export default function AssetFeedPage({ ctx }: { ctx: AddonContext }) {
       return;
     }
     setExpanded(key);
-    if (cacheRef.current.entries[key]?.outcome.status === "not_listed") return;
+    const known = cacheRef.current.entries[key]?.outcome.status;
+    if (known === "not_listed" || known === "unsupported") return;
     const existing = sentiment[key];
     if (existing && existing.state !== "error") return;
     if (!keySaved) {
@@ -186,7 +187,10 @@ export default function AssetFeedPage({ ctx }: { ctx: AddonContext }) {
       .then((result) => {
         if (result.ok) {
           if (result.requested) persistCache(result.cache);
-          setSentiment((s) => ({ ...s, [key]: { state: "done", reading: { value: result.value, date: result.date } } }));
+          setSentiment((s) => ({
+            ...s,
+            [key]: result.unmatched ? { state: "unmatched", kind: result.unmatched } : { state: "done", reading: { value: result.value, date: result.date } },
+          }));
         } else {
           const wait = result.retryAfterSecs ? ` Try again in about ${Math.max(1, Math.ceil(result.retryAfterSecs / 60))} min.` : "";
           setSentiment((s) => ({ ...s, [key]: { state: "error", message: `${result.message}${wait}` } }));

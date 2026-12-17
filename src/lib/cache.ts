@@ -44,7 +44,7 @@ function isOutcome(value: unknown): value is TickerOutcome {
     const stats = (value as { stats?: unknown }).stats as { lastDate?: unknown; lastValue?: unknown } | undefined;
     return !!stats && typeof stats.lastDate === "string" && typeof stats.lastValue === "number";
   }
-  return status === "not_listed" || status === "no_data";
+  return status === "not_listed" || status === "unsupported" || status === "no_data";
 }
 
 export function parseCache(raw: string | null): CacheState {

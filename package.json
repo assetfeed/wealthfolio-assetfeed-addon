@@ -1,6 +1,6 @@
 {
   "name": "wealthfolio-assetfeed-addon",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AssetFeed add-on for Wealthfolio: daily post counts and sentiment for your holdings and a watchlist.",
   "type": "module",
   "main": "dist/addon.js",

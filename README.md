@@ -61,8 +61,9 @@ Sent to AssetFeed: the ticker symbol, its type (stock, ETF or crypto) and your A
 
 ## Notes on matching tickers
 
-- Tickers are matched by symbol. `BRK-B` is looked up as `BRK.B`, and crypto pairs such as `BTC-USD` as `BTC`.
-- If AssetFeed answers with a different identifier than the one asked for, it is another company and the row shows **not listed**.
+- Stocks and ETFs are matched by ticker. `BRK-B` is looked up as `BRK.B`. If AssetFeed answers with a different identifier than the one asked for, it is another company and the row shows **not listed**.
+- Crypto pairs such as `BTC-USD` are read as the coin `BTC`. AssetFeed names coins by a slug and answers with it, so these coins are asked for by slug and the answer must carry that same slug: BTC `bitcoin`, ETH `ethereum`, SOL `solana`, DOGE `dogecoin`, ADA `cardano`, TRX `tron`, XRP `xrp`, BNB `bnb`, LINK `chainlink`, AVAX `avalanche`, DOT `polkadot-new`, LTC `litecoin`, BCH `bitcoin-cash`. The page always shows the ticker, never the slug.
+- Any other coin is asked for by its ticker. If AssetFeed answers with a different identifier, the row says **not supported yet**: the coin is not covered yet, and the add-on does not guess.
 - The same symbol can belong to different companies on different exchanges. When the company name AssetFeed returns shares no word with the name in Wealthfolio, the row says so; check it before relying on the numbers.
 - Bonds, mutual funds, options, cash and other assets are not looked up.
 - A holding Wealthfolio has not classified yet is looked up as a stock.

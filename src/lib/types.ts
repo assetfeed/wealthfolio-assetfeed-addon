@@ -44,6 +44,8 @@ export interface MentionStats {
 export type TickerOutcome =
   | { status: "ok"; identifier: string; name: string | null; stats: MentionStats }
   | { status: "not_listed"; matchedIdentifier: string | null }
+  /** A coin AssetFeed answered for with a different identifier than asked: not covered yet. */
+  | { status: "unsupported"; matchedIdentifier: string | null }
   | { status: "no_data"; message: string };
 
 export interface SentimentReading {
