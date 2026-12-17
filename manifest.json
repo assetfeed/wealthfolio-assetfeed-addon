@@ -1,0 +1,66 @@
+{
+  "id": "assetfeed",
+  "name": "AssetFeed",
+  "version": "0.1.0",
+  "description": "Daily post counts and sentiment for your holdings and a short watchlist, with data from AssetFeed. Independent add-on, not affiliated with Wealthfolio.",
+  "author": "AssetFeed",
+  "main": "dist/addon.js",
+  "sdkVersion": "3.13.1",
+  "minWealthfolioVersion": "3.13.0",
+  "enabled": true,
+  "homepage": "https://github.com/assetfeed/wealthfolio-assetfeed-addon",
+  "repository": "https://github.com/assetfeed/wealthfolio-assetfeed-addon",
+  "contributes": {
+    "routes": [{ "id": "assetfeed" }],
+    "links": {
+      "sidebar": [
+        {
+          "id": "assetfeed",
+          "route": "assetfeed",
+          "label": "AssetFeed",
+          "icon": "chart-line",
+          "order": 100
+        }
+      ]
+    }
+  },
+  "network": {
+    "allowedHosts": ["api.assetfeed.com"]
+  },
+  "hostDependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "@wealthfolio/addon-sdk": "^3.13.1",
+    "@wealthfolio/ui": "^3.13.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "permissions": [
+    {
+      "category": "accounts",
+      "functions": ["getAll"],
+      "purpose": "List your accounts so holdings can be read from each of them. Account names and numbers are not sent anywhere."
+    },
+    {
+      "category": "portfolio",
+      "functions": ["getHoldings"],
+      "purpose": "Read the holdings of each account to find the tickers you own. Only ticker symbols leave your computer, never quantities or values."
+    },
+    {
+      "category": "network",
+      "functions": ["request"],
+      "purpose": "Ask api.assetfeed.com for daily post counts and sentiment of a ticker. Only the ticker and its type are sent."
+    },
+    {
+      "category": "secrets",
+      "functions": ["set", "use", "delete"],
+      "purpose": "Keep your AssetFeed API key in the system keychain and attach it to requests to api.assetfeed.com. The add-on never reads the key back."
+    },
+    {
+      "category": "external-links",
+      "functions": ["openExternal"],
+      "purpose": "Open the AssetFeed website from the 'Data: AssetFeed' link, after you confirm."
+    }
+  ],
+  "keywords": ["wealthfolio", "addon", "assetfeed", "sentiment", "social"],
+  "license": "MIT"
+}
